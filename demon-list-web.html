@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi Demon List</title>
+<meta name="claude:search" content="Lista de demons de Geometry Dash al estilo Pointercrate. Se pueden añadir, editar, reordenar y quitar niveles, y cada puesto muestra creador, verificador y video.">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f6;--card:#fff;--ink:#181b2a;--mute:#626880;--line:#d5d9e6;--acc:#1f5fd6;--bad:#c22f3d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12142a;--card:#1c1f3b;--ink:#eef0ff;--mute:#a2a7c9;--line:#333761;--acc:#6ea2ff;--bad:#ff7a84;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12142a;--card:#1c1f3b;--ink:#eef0ff;--mute:#a2a7c9;--line:#333761;--acc:#6ea2ff;--bad:#ff7a84;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Montserrat,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}
+h1{font-weight:900;font-size:2rem;margin:0 0 16px}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:9px 12px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.35}
+.main{background:var(--acc);border-color:var(--acc);color:var(--card)}
+form{display:grid;gap:8px;margin:12px 0 20px}
+[hidden]{display:none!important}
+ol{list-style:none;padding:0;margin:0}
+li{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:10px}
+.n{font-weight:900;font-size:1.7rem;min-width:2.4ch;color:var(--acc)}
+.i{flex:1;min-width:0;overflow-wrap:anywhere}
+.i b{font-size:1.1rem}.i div{color:var(--mute)}
+.i a{color:var(--acc)}
+.a{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.a button{padding:4px 11px}
+.del{color:var(--bad)}
+#msg{color:var(--mute)}
+</style></head><body><main>
+<h1>Mi Demon List</h1>
+<nav class="a" style="margin-bottom:16px"><button type="button" id="tn" class="main">Niveles</button><button type="button" id="tj">Jugadores</button></nav>
+<section id="sn">
+<button class="main" id="add" hidden>Añadir nivel</button>
+<form id="f" hidden>
+<input id="nombre" placeholder="Nombre del nivel" required maxlength="80">
+<input id="gdid" inputmode="numeric" placeholder="ID del nivel" maxlength="12">
+<input id="creador" placeholder="Creador" maxlength="80">
+<input id="verificador" placeholder="Verificador" maxlength="80">
+<input id="video" type="url" placeholder="Link del video (https://…)" maxlength="300">
+<input id="pos" type="number" min="1" placeholder="Puesto (vacío = al final)">
+<button class="main" id="save">Guardar nivel</button>
+<button type="button" id="cancel">Cancelar</button>
+</form>
+<p id="msg" role="status">Cargando la lista…</p>
+<ol id="list"></ol>
+</section>
+<section id="sj" hidden>
+<button class="main" id="addj" hidden>Añadir jugador</button>
+<form id="fj" hidden>
+<input id="jn" placeholder="Nombre del jugador" required maxlength="60">
+<input id="jid" inputmode="numeric" placeholder="ID del jugador" maxlength="12">
+<div>Niveles completados</div>
+<div id="checks"></div>
+<button class="main">Guardar jugador</button>
+<button type="button" id="cj">Cancelar</button>
+</form>
+<p id="mj" role="status">Cargando jugadores…</p>
+<ol id="players"></ol>
+</section>
+</main>
+<script>
+window.claude={use:async n=>n==='user'?{isOwner:async()=>true}:{doc:p=>({
+  set:async d=>localStorage.setItem(p,JSON.stringify(d)),
+  onSnapshot:(ok,ko)=>{try{const d=JSON.parse(localStorage.getItem(p));ok({exists:!!d,data:()=>d,metadata:{}})}catch(e){ko(e)}}
+})}};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+let levels=[],ref=null,can=false,edit=-1,ready=false,busy=false,asking=-1;
+function el(t,text,c){const e=document.createElement(t);if(text!=null)e.textContent=text;if(c)e.className=c;return e}
+let players=[],pref=null,pready=false,ej=-1,askj=-1;
+const key=l=>l.id||l.nombre;
+const points=p=>levels.reduce((s,l,i)=>s+(p.hechos.includes(key(l))?250*Math.pow(.97,i):0),0);
+function renderP(){
+  $('players').textContent='';
+  $('addj').hidden=!(can&&ready&&pready&&$('fj').hidden);
+  if(!ready||!pready)return;
+  $('mj').textContent=players.length?'':'Todavía no hay jugadores.';
+  players.map((p,i)=>({p,i,s:points(p)})).sort((a,b)=>b.s-a.s).forEach(({p,i,s},r)=>{
+    const li=el('li'),info=el('div',null,'i');
+    li.append(el('span','#'+(r+1),'n'),info);
+    info.append(el('b',p.nombre),el('div',p.gdid?'ID: '+p.gdid:''),el('div',s.toFixed(2)+' puntos'));
+    const done=levels.filter(l=>p.hechos.includes(key(l))).map(l=>l.nombre);
+    info.append(el('div',done.length?'Completados: '+done.join(', '):'Sin niveles completados'));
+    if(can){
+      const bar=el('div',null,'a'),e=el('button','Editar'),q=el('button',askj===i?'Confirmar quitar':'Quitar','del');
+      e.onclick=()=>openP(i);
+      q.onclick=()=>{if(askj!==i){askj=i;renderP();return}askj=-1;saveP(players.filter((_,k)=>k!==i))};
+      bar.append(e,q);info.append(bar);
+    }
+    $('players').append(li);
+  });
+}
+async function saveP(next){
+  if(busy)return false;busy=true;let ok=true;
+  try{await pref.set({jugadores:next});players=next}catch(e){ok=false}
+  busy=false;render();
+  if(!ok)$('mj').textContent='No se pudo guardar. Inténtalo de nuevo.';
+  return ok;
+}
+function openP(i){
+  ej=i;askj=-1;$('fj').reset();$('checks').textContent='';
+  const p=players[i];if(p){$('jn').value=p.nombre;$('jid').value=p.gdid||''}
+  levels.forEach(l=>{
+    const lab=el('label'),c=el('input');c.type='checkbox';c.value=key(l);c.checked=!!p&&p.hechos.includes(key(l));
+    lab.style.display='block';lab.append(c,' '+l.nombre);$('checks').append(lab);
+  });
+  if(!levels.length)$('checks').textContent='Aún no hay niveles en la lista.';
+  $('fj').hidden=false;renderP();$('jn').focus();
+}
+function closeP(){$('fj').hidden=true;renderP()}
+$('addj').onclick=()=>openP(-1);
+$('cj').onclick=closeP;
+$('fj').onsubmit=async e=>{
+  e.preventDefault();
+  const nombre=$('jn').value.trim();if(!nombre)return;
+  const p={nombre,gdid:$('jid').value.trim(),hechos:[...$('checks').querySelectorAll('input:checked')].map(c=>c.value)};
+  const n=players.slice();if(ej>=0)n[ej]=p;else n.push(p);
+  if(await saveP(n))closeP();
+};
+function tab(j){$('sn').hidden=j;$('sj').hidden=!j;$('tj').className=j?'main':'';$('tn').className=j?'':'main'}
+$('tn').onclick=()=>tab(false);
+$('tj').onclick=()=>tab(true);
+function render(){
+  renderP();
+  $('list').textContent='';
+  $('add').hidden=!(can&&ready&&$('f').hidden);
+  if(ready)$('msg').textContent=levels.length?'':(can?'La lista está vacía. Añade tu primer demon.':'La lista está vacía.');
+  levels.forEach((l,i)=>{
+    const li=el('li'),info=el('div',null,'i');
+    li.append(el('span','#'+(i+1),'n'),info);
+    info.append(el('b',l.nombre));
+    if(l.gdid)info.append(el('div','ID: '+l.gdid));
+    if(l.creador)info.append(el('div','Creado por '+l.creador));
+    if(l.verificador)info.append(el('div','Verificado por '+l.verificador));
+    if(/^https:\/\//.test(l.video||'')){const a=el('a','Ver video');a.href=l.video;a.target='_blank';a.rel='noopener';info.append(a)}
+    if(can){
+      const bar=el('div',null,'a');
+      const b=(t,label,fn,c,off)=>{const x=el('button',t,c);x.type='button';x.ariaLabel=label;x.disabled=off||busy;x.onclick=fn;bar.append(x)};
+      b('▲','Subir',()=>move(i,i-1),'',i===0);
+      b('▼','Bajar',()=>move(i,i+1),'',i===levels.length-1);
+      b('Editar','Editar',()=>open(i));
+      b(asking===i?'Confirmar quitar':'Quitar','Quitar',()=>{
+        if(asking!==i){asking=i;render();return}
+        asking=-1;save(levels.filter((_,k)=>k!==i))},'del');
+      info.append(bar);
+    }
+    $('list').append(li);
+  });
+}
+function move(a,b){const n=levels.slice();n.splice(b,0,n.splice(a,1)[0]);asking=-1;save(n)}
+async function save(next){
+  if(busy)return false;busy=true;render();let ok=true;
+  try{await ref.set({levels:next});levels=next}
+  catch(e){ok=false}
+  busy=false;render();
+  if(!ok)$('msg').textContent='No se pudo guardar. Inténtalo de nuevo.';
+  return ok;
+}
+function open(i){
+  edit=i;asking=-1;$('f').reset();
+  if(i>=0){for(const k of['nombre','gdid','creador','verificador','video'])$(k).value=levels[i][k]||'';$('pos').value=i+1}
+  $('f').hidden=false;render();$('nombre').focus();$('f').scrollIntoView();
+}
+function close(){$('f').hidden=true;render()}
+$('add').onclick=()=>open(-1);
+$('cancel').onclick=close;
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const l={};for(const k of['nombre','gdid','creador','verificador','video'])l[k]=$(k).value.trim();
+  if(!l.nombre)return;
+  l.id=edit>=0?key(levels[edit]):crypto.randomUUID();
+  const n=levels.slice();if(edit>=0)n.splice(edit,1);
+  const p=parseInt($('pos').value,10);
+  n.splice(p>0?Math.min(p-1,n.length):n.length,0,l);
+  if(await save(n))close();
+};
+(async()=>{
+  const fail=()=>{if(!ready)$('msg').textContent='No se pudo cargar la lista.'};
+  const timer=setTimeout(fail,10000);
+  try{
+    const db=await claude.use('db'),user=await claude.use('user');
+    if(!db){fail();return}
+    const owner=(await user?.isOwner())??false;
+    ref=db.doc('lista/principal');
+    pref=db.doc('lista/jugadores');
+    pref.onSnapshot(s=>{
+      if(!s.exists&&s.metadata.fromCache)return;
+      players=s.exists?s.data().jugadores.slice():[];
+      pready=true;render();
+    },()=>{pready=false;$('mj').textContent='No se pudieron cargar los jugadores. Recarga la página.'});
+    ref.onSnapshot(s=>{
+      if(!s.exists&&s.metadata.fromCache)return;
+      clearTimeout(timer);
+      levels=s.exists?s.data().levels.slice():[];
+      ready=true;can=owner;render();
+    },()=>{ready=false;fail()});
+  }catch(e){fail()}
+})();
+</script></body></html>
